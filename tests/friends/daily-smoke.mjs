@@ -5,23 +5,13 @@
 // then the tutorial, the archive, and admin: hidden from guests and from a
 // signed-in non-admin, and the editor's Deal Random Cards for an admin.
 //   node tests/friends/daily-smoke.mjs
+import { SEED } from "./daily-fixture.mjs";
 import assert from "node:assert/strict";
 import puppeteer from "puppeteer-core";
 import { APP_URL as URL, CHROME, makeAccount, signInBrowser, signOutBrowser } from "./browser.mjs";
 import { grantAdmin } from "../db/helpers.mjs";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log("•", ...a);
-
-// The local seed's daily puzzle (supabase/seed.sql): answer c1..c4, unturned.
-const SEED = {
-  cards: {
-    c1: { words: ["BLAZE", "RIVER", "CAVE", "WOLF"] },
-    c2: { words: ["EMBER", "PEAK", "STORM", "RIVER"] },
-    c3: { words: ["CLIFF", "TOWER", "OCEAN", "BOULDER"] },
-    c4: { words: ["THUNDER", "BUSH", "SKY", "STORM"] },
-  },
-  solution: { slotCards: ["c1", "c2", "c3", "c4"], orientations: [0, 0, 0, 0] },
-};
 
 const DOM_TO_SLOT = [0, 1, 3, 2];
 const key = (w) => [...w].sort().join("|");

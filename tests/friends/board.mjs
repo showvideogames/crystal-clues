@@ -45,19 +45,19 @@ export function answerWords(view) {
   });
 }
 
-export async function solve(page, view) {
+export async function solve(page, view, { move = drag, rotate = tap } = {}) {
   const want = answerWords(view);
   for (let slot = 0; slot < 4; slot++) {
     let els = await slotEls(page);
     const state = await readBoard(page);
     const cards = [...DOM_TO_SLOT.map((s, i) => [s, state.board[i]]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), ...state.tray];
     const at = cards.findIndex((c) => key(c.words) === key(want[slot]));
-    if (at !== slot) { await drag(page, els[at], els[slot]); els = await slotEls(page); }
+    if (at !== slot) { await move(page, els[at], els[slot]); els = await slotEls(page); }
     for (let t = 0; t < 4; t++) {
       const now = await readBoard(page);
       const domIndex = DOM_TO_SLOT.indexOf(slot);
       if (now.board[domIndex].top === want[slot][0]) break;
-      await tap(page, els[slot]);
+      await rotate(page, els[slot]);
     }
   }
 }
