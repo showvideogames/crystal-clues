@@ -170,6 +170,26 @@ describe("guest streak and stats across real days", () => {
     return figures;
   }
 
+  it("restarts an active guest streak at one after a missed local day", async () => {
+    inZone("America/New_York");
+    const sun = board(403, "2026-11-01", "Sunday");
+    const mon = board(404, "2026-11-02", "Monday");
+    const tue = board(405, "2026-11-03", "Tuesday");
+    const wed = board(406, "2026-11-04", "Wednesday");
+    serve([sun, mon, tue, wed]);
+
+    at(2026, 11, 1, 18);
+    await finish("/today", sun, { win: true });
+    at(2026, 11, 2, 18);
+    await finish("/today", mon, { win: true });
+    expect(await myStats()).toMatchObject({ Played: "2", "Current streak": "2", "Best streak": "2" });
+
+    // Tuesday's board was available, but the guest returns on Wednesday.
+    at(2026, 11, 4, 18);
+    await finish("/today", wed, { win: true });
+    expect(await myStats()).toMatchObject({ Played: "3", "Win %": "100%", "Current streak": "1", "Best streak": "2" });
+  });
+
   it("counts days with a win on the local calendar, through the clocks going back", async () => {
     inZone("America/New_York");                   // clocks go back at 02:00 on Sunday 2026-11-01 (a 25-hour day)
     const fri = board(401, "2026-10-30", "Friday");
