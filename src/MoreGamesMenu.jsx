@@ -13,6 +13,7 @@ export default function MoreGamesMenu() {
       onClick={(event) => { if (event.target === dialog.current) { const r = dialog.current.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.current.close(); } }}>
       <form method="dialog"><button type="submit" className="gear-btn" aria-label="Close More Games">×</button></form>
       <MoreGames/>
+      <a href="https://www.rainbowcategories.com/privacy">Privacy</a>
     </dialog>
   </>;
 }
