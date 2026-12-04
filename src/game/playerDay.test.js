@@ -15,6 +15,7 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App.jsx";
+import { progressKey } from "./dailyResults.js";
 
 // Node applies a new TZ as soon as it is set, so one file can visit several zones.
 const env = globalThis.process.env;
@@ -150,7 +151,8 @@ describe("guest streak and stats across real days", () => {
   async function finish(path, puzzle, { win, livesLeft = win ? 3 : 1 }) {
     const answer = puzzle.solution.slotCards.map((cardId, i) => ({ cardId, orientation: puzzle.solution.orientations[i] }));
     const miss = [["⚫", "⚫"], ["⚫", "⚫"]];
-    localStorage.setItem(`clover_progress_${puzzle.id}`, JSON.stringify({
+    // The save sits where the app keeps a guest's unfinished official board.
+    localStorage.setItem(progressKey(puzzle.id), JSON.stringify({
       totalSlots: 4, difficulty: "easy", clues: puzzle.clues, locked: [],
       slots: win ? answer : [answer[1], answer[0], answer[2], answer[3]],
       lives: livesLeft, guessHistory: Array.from({ length: 3 - livesLeft }, () => miss),
