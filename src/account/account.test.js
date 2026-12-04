@@ -496,3 +496,28 @@ it("sign-out clears guest drafts without erasing account-owned drafts", async ()
   expect(localStorage.getItem("clover_progress_v2_guest_42")).toBeNull();
   expect(localStorage.getItem("clover_progress_v2_alice_42")).toBe("alice");
 });
+
+
+describe("unfinished boards follow the player through sign-in and sign-out", () => {
+  // Test fixture only: no puzzle content.
+  const draft = (clue) => ({ totalSlots: 5, slots: [], clues: [clue], lives: 2 });
+
+  it("a guest's unfinished board is not shown to the account that signs in on this browser", async () => {
+    const { observeAccountSession } = await import("./platformSignIn");
+    const { progressKey, readProgress } = await import("../game/dailyResults");
+    localStorage.setItem(progressKey(42), JSON.stringify(draft("guest fixture")));
+    observeAccountSession({ user: { id: "alice" } });
+    expect(readProgress(42, "alice")).toBeNull();
+  });
+
+  it("an account's unfinished board is hidden after sign-out and back when the same account signs in", async () => {
+    const { observeAccountSession, signOutOfCluevoyance } = await import("./platformSignIn");
+    const { progressKey, readProgress } = await import("../game/dailyResults");
+    localStorage.setItem(progressKey(42, "alice"), JSON.stringify(draft("alice fixture")));
+    await signOutOfCluevoyance();
+    expect(readProgress(42)).toBeNull();
+    expect(readProgress(42, "bob")).toBeNull();
+    observeAccountSession({ user: { id: "alice" } });
+    expect(readProgress(42, "alice")).toEqual(draft("alice fixture"));
+  });
+});

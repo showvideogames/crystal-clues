@@ -41,7 +41,7 @@ Node 22.23 and npm 10.9, in a clean checkout with no `.env` file and no Docker.
 |---|---|---|
 | Install | `npm ci` | OK |
 | Typecheck | none | There is no typecheck script and no TypeScript config |
-| Unit tests | `npm run test:unit` | PASS: 18 files, 210 tests (about 30 s) |
+| Unit tests | `npm run test:unit` | PASS: 19 files, 217 tests (about 33 s; re-run on `main` at `752ae4e`, 2026-12-04) |
 | Lint | `npm run lint` | FAIL: 4 errors, 8 warnings, all in `src/App.jsx` |
 | Build | `npm run build` | OK (prints a large-chunk warning for Unlimited) |
 | Dev server | `npm run dev` | OK: serves the app in offline sample mode |
