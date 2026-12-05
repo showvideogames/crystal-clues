@@ -45,19 +45,37 @@ export function answerWords(view) {
   });
 }
 
-export async function solve(page, view) {
+// Every legal winning board uses four answer cards. Require a complete extra card
+// on the board before testing a lost life, even when the opening deal is solved.
+export async function placeDecoyOnBoard(page, view, move = drag) {
+  const answers = new Set(answerWords(view).map(key));
+  const isDecoy = tile => tile.words.length === 4 && tile.words.every(Boolean) &&
+    !answers.has(key(tile.words));
+  const initial = await readBoard(page);
+  if (!initial.board.some(isDecoy)) {
+    const trayIndex = initial.tray.findIndex(isDecoy);
+    if (trayIndex < 0) throw new Error("The fixture must provide a decoy in the tray");
+    const slots = await slotEls(page);
+    await move(page, slots[initial.board.length + trayIndex], slots[0]);
+  }
+  if (!(await readBoard(page)).board.some(isDecoy)) {
+    throw new Error("A decoy must be on the board before the deliberately wrong guess");
+  }
+}
+
+export async function solve(page, view, { move = drag, rotate = tap } = {}) {
   const want = answerWords(view);
   for (let slot = 0; slot < 4; slot++) {
     let els = await slotEls(page);
     const state = await readBoard(page);
     const cards = [...DOM_TO_SLOT.map((s, i) => [s, state.board[i]]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), ...state.tray];
     const at = cards.findIndex((c) => key(c.words) === key(want[slot]));
-    if (at !== slot) { await drag(page, els[at], els[slot]); els = await slotEls(page); }
+    if (at !== slot) { await move(page, els[at], els[slot]); els = await slotEls(page); }
     for (let t = 0; t < 4; t++) {
       const now = await readBoard(page);
       const domIndex = DOM_TO_SLOT.indexOf(slot);
       if (now.board[domIndex].top === want[slot][0]) break;
-      await tap(page, els[slot]);
+      await rotate(page, els[slot]);
     }
   }
 }
