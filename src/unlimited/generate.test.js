@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { beforeAll, describe, it, expect } from "vitest";
 import LIBRARY from "./random-library.json";
 import { generateBoard, validateBoard, choosePairs, mulberry32, shuffle, norm, hintKey } from "./generate.js";
 import { DIFFICULTY_EXTRA } from "../game/shared";
@@ -60,24 +60,41 @@ describe("generateBoard", () => {
   }, 20_000); // fixed 3,000-seed CPU loop: ~2.3 s in plain node at any library size, 4.3-5.1 s under
   // vitest with the full suite running in parallel, so the 5 s default timed out on a loaded machine.
 
-  it("draws the 20 extras uniformly from the whole bank, multiword entries intact", () => {
-    const count = new Map(LIBRARY.words.map((w) => [w, 0]));
-    const free = new Map(LIBRARY.words.map((w) => [w, 0]));   // boards on which the word was not a target
-    const N = 4000;
-    for (let s = 1; s <= N; s++) {
-      const b = gen(s * 104729 + 17);
-      const targets = new Set(b.reveal.flatMap((r) => [r.wordA, r.wordB]));
-      for (const w of LIBRARY.words) if (!targets.has(w)) free.set(w, free.get(w) + 1);
-      for (const w of Object.values(b.cards).flatMap((c) => c.words)) if (!targets.has(w)) count.set(w, count.get(w) + 1);
+  describe("extra-word distribution", () => {
+    const boards = 4000;
+    const batchSize = 250;
+    const count = new Map(LIBRARY.words.map((word) => [word, 0]));
+    // Every word is available on each board except those on which it was a target.
+    const free = new Map(LIBRARY.words.map((word) => [word, boards]));
+    let sampled = 0;
+
+    // Bounded setup for this test only. Every batch uses disjoint seeds and adds
+    // its counts independently, so the aggregate is unchanged by batch order.
+    for (let first = 1; first <= boards; first += batchSize) {
+      beforeAll(() => {
+        const end = Math.min(first + batchSize, boards + 1);
+        for (let s = first; s < end; s++) {
+          const b = gen(s * 104729 + 17);
+          const targets = new Set(b.reveal.flatMap((r) => [r.wordA, r.wordB]));
+          for (const word of targets) free.set(word, free.get(word) - 1);
+          for (const word of Object.values(b.cards).flatMap((c) => c.words)) {
+            if (!targets.has(word)) count.set(word, count.get(word) + 1);
+          }
+          sampled++;
+        }
+      });
     }
-    // Every bank word, scaled to N boards on which it was free to be an extra: almost every word is now some
-    // pair's target (5 never are after the consolidated import), so a never-target subset would be too small.
-    const nonTargets = LIBRARY.words.map((w) => (count.get(w) * N) / free.get(w));
-    const mean = nonTargets.reduce((a, n) => a + n, 0) / nonTargets.length;
-    expect(mean).toBeGreaterThan(60); expect(mean).toBeLessThan(75);       // 20 of ~1,188 per board
-    expect(Math.min(...nonTargets)).toBeGreaterThan(mean * 0.5);
-    expect(Math.max(...nonTargets)).toBeLessThan(mean * 1.6);
-    for (const w of LIBRARY.words.filter((x) => x.includes(" "))) expect(count.get(w)).toBeGreaterThan(0);
+
+    it("draws the 20 extras uniformly from the whole bank, multiword entries intact", () => {
+      expect(sampled).toBe(boards);
+      // Scale each word's count to the number of boards where it was eligible.
+      const nonTargets = LIBRARY.words.map((w) => (count.get(w) * boards) / free.get(w));
+      const mean = nonTargets.reduce((a, n) => a + n, 0) / nonTargets.length;
+      expect(mean).toBeGreaterThan(60); expect(mean).toBeLessThan(75);
+      expect(Math.min(...nonTargets)).toBeGreaterThan(mean * 0.5);
+      expect(Math.max(...nonTargets)).toBeLessThan(mean * 1.6);
+      for (const w of LIBRARY.words.filter((x) => x.includes(" "))) expect(count.get(w)).toBeGreaterThan(0);
+    });
   });
 
   it("never changes a board saved by the released generator 1", () => {
