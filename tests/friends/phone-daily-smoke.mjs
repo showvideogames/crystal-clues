@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import puppeteer from "puppeteer-core";
-import { answerWords, DOM_TO_SLOT, readBoard, solve } from "./board.mjs";
+import { answerWords, DOM_TO_SLOT, drag, placeDecoyOnBoard, readBoard, solve, tap } from "./board.mjs";
 import { SEED } from "./daily-fixture.mjs";
 
 const base = new URL(process.env.PHONE_SMOKE_URL || "http://127.0.0.1:4173");
@@ -77,16 +77,7 @@ try {
     await activate("button.sbtn:enabled");
   }
   await fits("board");
-  await submit();
-  const twoLives = () => document.querySelectorAll(".game-lives .life:not(.lost)").length === 2;
-  await page.waitForFunction(twoLives);
-  const progress = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("clover_progress_")));
-  assert.equal(progress.length, 1, "one in-progress guest daily");
-  await page.reload({waitUntil:"networkidle0"});
-  await page.waitForSelector(".game .csurface .ctile");
-  await page.waitForFunction(twoLives);
-  await fits("resumed board");
-  await solve(page, SEED, desktop ? undefined : {
+  const gestures = desktop ? { move: drag, rotate: tap } : {
     async move(_page, from, to) {
       const touch = await from.touchStart();
       await to.touchMove(touch);
@@ -97,7 +88,18 @@ try {
       await tile.tap();
       await sleep(450);
     },
-  });
+  };
+  await placeDecoyOnBoard(page, SEED, gestures.move);
+  await submit();
+  const twoLives = () => document.querySelectorAll(".game-lives .life:not(.lost)").length === 2;
+  await page.waitForFunction(twoLives);
+  const progress = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("clover_progress_")));
+  assert.equal(progress.length, 1, "one in-progress guest daily");
+  await page.reload({waitUntil:"networkidle0"});
+  await page.waitForSelector(".game .csurface .ctile");
+  await page.waitForFunction(twoLives);
+  await fits("resumed board");
+  await solve(page, SEED, gestures);
   const board = await readBoard(page);
   const expected = answerWords(SEED);
   assert.ok(board.board.every((tile, index) => tile.words.every((word, edge) =>
@@ -114,8 +116,14 @@ try {
   await page.goto(base.href, {waitUntil: "networkidle0"});
   await page.waitForSelector("button[aria-label=Archive]");
   await activate("button[aria-label=Archive]");
-  await page.waitForSelector(".arch-empty[role=alert]", {visible: true});
+  // React may reuse the alert container; loading removes its original retry button.
+  const originalRetry = await page.waitForSelector(".arch-empty[role=alert] button.arch-retry", {visible: true});
   await activate("button.arch-retry");
+  await page.waitForFunction(original => {
+    const replacement = document.querySelector(".arch-empty[role=alert] button.arch-retry");
+    return !original.isConnected && replacement !== null && replacement !== original;
+  }, {timeout: 10000}, originalRetry);
+  await originalRetry.dispose();
   await page.waitForSelector(".arch-empty[role=alert] button.arch-retry", {visible: true});
   await fits("archive");
   assert.equal(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("clover_completions")))[0].solved), true);

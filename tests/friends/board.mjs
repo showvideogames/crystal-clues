@@ -45,6 +45,24 @@ export function answerWords(view) {
   });
 }
 
+// Every legal winning board uses four answer cards. Require a complete extra card
+// on the board before testing a lost life, even when the opening deal is solved.
+export async function placeDecoyOnBoard(page, view, move = drag) {
+  const answers = new Set(answerWords(view).map(key));
+  const isDecoy = tile => tile.words.length === 4 && tile.words.every(Boolean) &&
+    !answers.has(key(tile.words));
+  const initial = await readBoard(page);
+  if (!initial.board.some(isDecoy)) {
+    const trayIndex = initial.tray.findIndex(isDecoy);
+    if (trayIndex < 0) throw new Error("The fixture must provide a decoy in the tray");
+    const slots = await slotEls(page);
+    await move(page, slots[initial.board.length + trayIndex], slots[0]);
+  }
+  if (!(await readBoard(page)).board.some(isDecoy)) {
+    throw new Error("A decoy must be on the board before the deliberately wrong guess");
+  }
+}
+
 export async function solve(page, view, { move = drag, rotate = tap } = {}) {
   const want = answerWords(view);
   for (let slot = 0; slot < 4; slot++) {
